@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Hero's Lost Voice</title>
+<style>
+body {
+  margin:0;
+  font-family:Arial;
+  background:#0f0f1a;
+  color:white;
+  text-align:center;
+}
+header {
+  font-size:32px;
+  padding:15px;
+}
+canvas {
+  background:#000;
+  display:block;
+  margin:10px auto;
+  border:2px solid white;
+}
+button {
+  padding:10px 20px;
+  font-size:16px;
+  margin:10px;
+}
+.section {
+  max-width:800px;
+  margin:auto;
+  padding:20px;
+}
+</style>
+</head>
+<body>
+<header>🎭 Hero's Lost Voice</header>
+<button onclick="startGame()">Start Game</button>
+<canvas id="game" width="800" height="500"></canvas>
+<div class="section">
+<h2>📚 About</h2>
+<p>
+This game represents the theme of deception vs truth in <i>Much Ado About Nothing</i>.
+Rumors act as enemies, and Hero must reclaim her voice.
+Your final choice determines the outcome.
+</p>
+</div>
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+let gameStarted = false;
+let state = "play";
+let hero = {x:400,y:250};
+let health = 3;
+let fragments = [];
+let rumors = [];
+let boss = {x:350,y:80,hp:15};
+let keys = {};
+let touch = {left:false,right:false,up:false,down:false};
+// SOUND
+const beep = new Audio("https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg");
+function playSound(){
+  beep.currentTime = 0;
+  beep.play();
+}
+// INPUT
+document.addEventListener("keydown", e=>keys[e.key]=true);
+document.addEventListener("keyup", e=>keys[e.key]=false);
+// MOBILE
+document.addEventListener("touchstart", ()=>touch.right=true);
+document.addEventListener("touchend", ()=>touch.right=false);
+// RESET
+function resetGame(){
+  fragments = Array.from({length:6},()=>({
+    x:Math.random()*800,
+    y:Math.random()*500
+  }));
+  rumors = Array.from({length:3},()=>({
+    x:Math.random()*800,
+    y:Math.random()*500
+  }));
+  boss.hp = 15;
+  health = 3;
+  state = "play";
+}
+resetGame();
+function startGame(){
+  gameStarted = true;
+}
+// UPDATE
+function update(){
+  if(!gameStarted) return;
+  // movement
+  if(keys["ArrowLeft"]) hero.x-=4;
+  if(keys["ArrowRight"]||touch.right) hero.x+=4;
+  if(keys["ArrowUp"]) hero.y-=4;
+  if(keys["ArrowDown"]) hero.y+=4;
+  if(state==="play"){
+    // collect fragments
+    fragments = fragments.filter(f=>{
+      let d = Math.hypot(hero.x-f.x, hero.y-f.y);
+      if(d<20){
+        playSound();
+        return false;
+      }
+      return true;
+    });
+    // rumors chase smarter
+    rumors.forEach(r=>{
+      let dx = hero.x - r.x;
+      let dy = hero.y - r.y;
+      let mag = Math.hypot(dx,dy);
+      r.x += dx/mag * 2;
+      r.y += dy/mag * 2;
+      if(Math.hypot(hero.x-r.x, hero.y-r.y)<20){
+        health--;
+        playSound();
+        hero.x=400; hero.y=250;
+      }
+    });
+    if(fragments.length===0){
+      state="boss";
+    }
+    if(health<=0){
+      state="lose";
+    }
+  }
+  // BOSS
+  if(state==="boss"){
+    let dx = hero.x - boss.x;
+    boss.x += dx * 0.02;
+    if(Math.hypot(hero.x-boss.x, hero.y-boss.y)<30){
+      boss.hp--;
+      playSound();
+    }
+    if(boss.hp<=0){
+      state="choice";
+    }
+  }
+}
+// DRAW
+function draw(){
+  ctx.fillStyle="black";
+  ctx.fillRect(0,0,800,500);
+  if(!gameStarted){
+    ctx.fillStyle="white";
+    ctx.fillText("Press Start",350,250);
+    return;
+  }
+  // HERO
+  ctx.fillStyle="blue";
+  ctx.beginPath();
+  ctx.arc(hero.x,hero.y,15,0,Math.PI*2);
+  ctx.fill();
+  // FRAGMENTS
+  if(state==="play"){
+    ctx.fillStyle="gold";
+    fragments.forEach(f=>{
+      ctx.beginPath();
+      ctx.arc(f.x,f.y,8,0,Math.PI*2);
+      ctx.fill();
+    });
+  }
+  // RUMORS
+  ctx.fillStyle="red";
+  rumors.forEach(r=>{
+    ctx.fillRect(r.x-10,r.y-10,20,20);
+  });
+  // BOSS
+  if(state==="boss"){
+    ctx.fillStyle="purple";
+    ctx.fillRect(boss.x,boss.y,80,40);
+    ctx.fillStyle="white";
+    ctx.fillText("Don John HP: "+boss.hp,10,40);
+  }
+  ctx.fillStyle="white";
+  ctx.fillText("Health: "+health,10,20);
+  // STATES
+  if(state==="choice"){
+    ctx.fillText("Forgive Claudio?",300,200);
+    ctx.fillText("Press 1 = Truth",300,240);
+    ctx.fillText("Press 2 = Rumor",300,280);
+    if(keys["1"]) state="truth";
+    if(keys["2"]) state="rumor";
+  }
+  if(state==="truth"){
+    ctx.fillText("Truth prevails. Voice restored.",230,250);
+  }
+  if(state==="rumor"){
+    ctx.fillText("Rumor wins. Silence remains.",230,250);
+  }
+  if(state==="lose"){
+    ctx.fillText("Consumed by rumor.",300,250);
+  }
+}
+// LOOP
+function loop(){
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
